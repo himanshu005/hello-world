@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+  />
+  <meta name="description" content="A self-contained 3D HTML5 Snake game built with locally bundled Three.js and procedural Web Audio API sound effects, playable on desktop and mobile." />
+  <meta name="theme-color" content="#12161c" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Snake 3D</title>
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23161b22'/%3E%3Cpath d='M18 44h20a8 8 0 0 0 0-16H26a6 6 0 0 1 0-12h20' fill='none' stroke='%232fb880' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='47' cy='16' r='3' fill='%23f4f7f5'/%3E%3Ccircle cx='47' cy='46' r='5' fill='%23eb5c52'/%3E%3C/svg%3E"
+  />
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <main class="stage" aria-label="3D Snake Game Area">
+      <canvas id="gameCanvas" aria-label="3D Snake game board"></canvas>
+    </main>
+
+    <!-- Live Top HUD -->
+    <header id="hud" class="hud" aria-label="Game status and controls">
+      <div class="hud-stats glass-surface" role="status" aria-live="polite">
+        <div class="stat-item">
+          <span class="stat-label">Score</span>
+          <span id="scoreValue" class="stat-value">0</span>
+        </div>
+        <span class="stat-divider" aria-hidden="true"></span>
+        <div class="stat-item">
+          <span class="stat-label">Best</span>
+          <span id="bestValue" class="stat-value stat-value--muted">0</span>
+        </div>
+        <span class="stat-divider" aria-hidden="true"></span>
+        <div class="stat-item stat-item--level">
+          <span class="stat-label">Lvl <strong id="levelValue" class="level-num">1</strong></span>
+          <div class="speed-track" aria-hidden="true">
+            <div id="speedFill" class="speed-fill" style="width: 12%"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button
+          id="dpadToggleBtn"
+          type="button"
+          class="icon-btn glass-surface"
+          aria-label="Toggle on-screen directional pad"
+          aria-pressed="false"
+          title="Toggle D-Pad"
+        >
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6V3z" />
+          </svg>
+        </button>
+
+        <button
+          id="muteBtn"
+          type="button"
+          class="icon-btn glass-surface"
+          aria-label="Mute sound"
+          aria-pressed="false"
+          title="Mute / Unmute (M)"
+        >
+          <svg id="iconSoundOn" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+          </svg>
+          <svg id="iconSoundOff" class="is-hidden" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+            <line x1="22" y1="9" x2="16" y2="15" />
+            <line x1="16" y1="9" x2="22" y2="15" />
+          </svg>
+        </button>
+
+        <button
+          id="pauseBtn"
+          type="button"
+          class="icon-btn glass-surface"
+          aria-label="Pause game"
+          aria-pressed="false"
+          disabled
+          title="Pause / Resume (Space or P)"
+        >
+          <svg id="iconPause" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="6" y="5" width="4" height="14" rx="1" />
+            <rect x="14" y="5" width="4" height="14" rx="1" />
+          </svg>
+          <svg id="iconResume" class="is-hidden" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="7 5 19 12 7 19 7 5" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Non-blocking Bonus / Level Toast -->
+    <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+
+    <!-- Start Screen Overlay -->
+    <section id="startOverlay" class="overlay" aria-labelledby="gameTitle">
+      <div class="panel glass-surface">
+        <div class="panel-header">
+          <h1 id="gameTitle" class="panel-title">Snake 3D</h1>
+          <p class="panel-subtitle">Collect gems, catch golden orbs, and keep moving.</p>
+        </div>
+
+        <button id="playBtn" type="button" class="btn btn--primary">
+          Play
+        </button>
+
+        <div class="controls-legend" aria-label="Controls">
+          <div class="legend-row">
+            <span class="legend-label">Move</span>
+            <span class="legend-keys"><kbd>Arrows</kbd> <kbd>WASD</kbd></span>
+          </div>
+          <div class="legend-row">
+            <span class="legend-label">Touch</span>
+            <span class="legend-keys">Swipe or D-Pad</span>
+          </div>
+          <div class="legend-row">
+            <span class="legend-label">Pause</span>
+            <span class="legend-keys"><kbd>Space</kbd> / <kbd>P</kbd></span>
+          </div>
+          <div class="legend-row">
+            <span class="legend-label">Restart</span>
+            <span class="legend-keys"><kbd>Enter</kbd></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pause Overlay -->
+    <section id="pauseOverlay" class="overlay is-hidden" aria-labelledby="pauseTitle">
+      <div class="panel panel--compact glass-surface">
+        <div class="panel-header">
+          <h2 id="pauseTitle" class="panel-heading">Paused</h2>
+          <p class="panel-subtitle">Press <kbd>Space</kbd> or tap Resume to continue.</p>
+        </div>
+        <div class="panel-actions">
+          <button id="resumeBtn" type="button" class="btn btn--primary">Resume</button>
+          <button id="pauseRestartBtn" type="button" class="btn btn--secondary">Restart</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Game Over Overlay -->
+    <section id="gameOverOverlay" class="overlay is-hidden" aria-labelledby="gameOverTitle">
+      <div class="panel panel--compact glass-surface">
+        <div class="panel-header">
+          <h2 id="gameOverTitle" class="panel-heading">Game Over</h2>
+          <p id="crashReason" class="panel-subtitle">You hit the border wall.</p>
+          <span id="newBestFlag" class="new-best is-hidden">New Best Score</span>
+        </div>
+
+        <div class="summary-grid">
+          <div class="summary-cell">
+            <span class="stat-label">Final Score</span>
+            <span id="finalScore" class="summary-value">0</span>
+          </div>
+          <div class="summary-cell">
+            <span class="stat-label">Best</span>
+            <span id="finalBest" class="summary-value summary-value--gold">0</span>
+          </div>
+          <div class="summary-cell">
+            <span class="stat-label">Length</span>
+            <span id="finalLength" class="summary-value summary-value--muted">4</span>
+          </div>
+          <div class="summary-cell">
+            <span class="stat-label">Level</span>
+            <span id="finalLevel" class="summary-value summary-value--muted">1</span>
+          </div>
+        </div>
+
+        <button id="playAgainBtn" type="button" class="btn btn--primary">
+          Play Again
+        </button>
+      </div>
+    </section>
+
+    <!-- Optional On-Screen D-Pad -->
+    <nav id="dpad" class="dpad is-hidden" aria-label="On-screen directional controls">
+      <button type="button" class="dpad-btn dpad-btn--up glass-surface" data-dir="up" aria-label="Move up">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="6 15 12 9 18 15" />
+        </svg>
+      </button>
+      <button type="button" class="dpad-btn dpad-btn--left glass-surface" data-dir="left" aria-label="Move left">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="15 18 9 12 15 6" />
+        </svg>
+      </button>
+      <div class="dpad-center" aria-hidden="true"></div>
+      <button type="button" class="dpad-btn dpad-btn--right glass-surface" data-dir="right" aria-label="Move right">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="9 18 15 12 9 6" />
+        </svg>
+      </button>
+      <button type="button" class="dpad-btn dpad-btn--down glass-surface" data-dir="down" aria-label="Move down">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="6 9 12 15 18 9" />
+        </svg>
+      </button>
+    </nav>
+
+    <!-- WebGL Unavailable Fallback -->
+    <section id="webglFallback" class="overlay is-hidden" aria-labelledby="webglErrorTitle">
+      <div class="panel panel--compact glass-surface">
+        <h2 id="webglErrorTitle" class="panel-heading">WebGL Unavailable</h2>
+        <p class="panel-subtitle">
+          Your browser could not initialize a 3D WebGL context. Please enable hardware acceleration or try a modern browser.
+        </p>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="./js/game.js"></script>
+</body>
+</html>
